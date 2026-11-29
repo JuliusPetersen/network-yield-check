@@ -37,7 +37,7 @@ SAUR announced a Foundry and AIP partnership with Palantir for contract manageme
 
 ## Risks
 - The open extract lags the contributor space by months, so some blanks are already fixed.
-- The decree (art. D. 213-48-26) gives a missing indicator its default value; OFB and agency guidance say a missing datum means the maximum coefficient. The tool shows both. Which one the agencies apply in 2027 is open.
+- The decree (art. D. 213-48-26) gives a missing indicator its default value. OFB and agency guidance say a missing datum means the maximum coefficient. A milder reading counts blank fire or export volumes as 0. The tool shows all three. Which one the agencies apply in 2027 is open.
 - A large service with no data can dominate a département total.
 
 ## Out of scope

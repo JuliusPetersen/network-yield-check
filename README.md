@@ -1,6 +1,6 @@
 # Network yield check
 
-Since 2025 every French drinking-water service pays its water agency a fee on the performance of its network, modulated from 2026 by its SISPEA data. 1,677 services filed their 2024 data with gaps that could raise that fee by €6m to €36m a year.
+Since 2025 every French drinking-water service pays its water agency a fee on the performance of its network, modulated from 2026 by its SISPEA data. 1,677 services filed their 2024 data with gaps that could add €6m to €36m a year to that fee.
 
 Live page: https://network-yield-check.bot-pulse.workers.dev (not published yet)
 
@@ -8,12 +8,12 @@ Live page: https://network-yield-check.bot-pulse.workers.dev (not published yet)
 
 The fee is billed m³ × the agency's rate × a coefficient between 0.2 and 1. The coefficient comes from 16 fields each service entered in SISPEA for 2024 (décret n° 2024-787).
 
-What a blank field costs depends on the text. The decree gives the indicator it feeds a default value (art. D. 213-48-26), so a blank only removes that part. OFB's national report says that without the data by 31 March 2027 the maximum coefficient applies. The tool computes both and shows the range.
+What a blank field costs depends on how it is read. The decree gives the indicator a blank feeds its default value (art. D. 213-48-26), so a blank volume removes the performance part and a blank asset field removes its item. A milder reading counts a blank fire, export or non-domestic volume as 0. OFB's national report says that without the data by 31 March 2027 the maximum coefficient applies. The tool computes all three.
 
-This tool computes the coefficient for all 9,306 services in metropolitan France from the open SISPEA extract and splits each service's fee into four parts:
+This tool computes the coefficient for all 9,306 services in metropolitan France from the open SISPEA extract and splits each service's fee into five parts:
 
 - the 0.2 floor every service pays,
-- blank fields (OFB's reading, with the decree's reading next to it),
+- blank fields (OFB's reading, with the other two next to it),
 - services with no usable data, valued at a typical network,
 - asset records that are incomplete (network plan, inventory, leak GIS, multi-year programme),
 - water lost in the network.
@@ -23,8 +23,8 @@ For each service and operator contract it names the next action: which SISPEA co
 ## What it found (extract of 28 January 2026, 2026 rates)
 
 - 1,677 services had submitted 2024 data with at least one blank field the formula needs. They serve 10.7 million people. 2,863 have a blank if you count those still entering data in January 2026.
-- For the 1,677, the blanks are worth €6m a year under the decree's wording and €36m under OFB's. That range is the first question to settle with the agencies.
-- 752 services only left the fire volume DC.344 blank, a field new in 2024. Under the decree that costs nothing, under OFB's reading it means the maximum.
+- For the 1,677, the blanks are worth €6m a year if blank volumes count as 0, €18m under the decree's wording and €36m under OFB's. Which reading the agencies apply is the first question to settle with them.
+- 752 services only left the fire volume DC.344 blank, a field new in 2024. Read as 0 it costs nothing, under the decree's wording it removes the performance part, under OFB's it means the maximum.
 - Some large services are among them. Vendée Eau left the non-domestic volume VP.201 and DC.344 blank. Métropole de Lyon published a yield but no volumes.
 - Across all 9,306 services the fee is €207m a year at 2026 rates. €81m of it is the floor every service pays and €74m comes from water lost in the network.
 
@@ -33,7 +33,7 @@ For each service and operator contract it names the next action: which SISPEA co
 1. I started by splitting each coefficient into data gaps, asset records and losses, treating a blank as a lost part of the score. Data gaps came out at 15 % of the fee above the floor, so losses looked like the whole story.
 2. OFB's national report (June 2026) says a missing datum means no modulation at all. Rebuilt with that rule, blanks became the second largest part and the most urgent one, because the deadline is 31 March 2027.
 3. Services with no data at all first counted as fully fixable. They now have their own part, since nothing says what their coefficient would be.
-4. An independent review pointed out that the decree itself is narrower (art. D. 213-48-26: a default value per indicator). The tool now shows both readings. The gap between them, €6m against €36m, is a finding in itself.
+4. An independent review pointed out that the decree itself is narrower (art. D. 213-48-26: a default value per indicator). A second round caught that my first decree figure still read blank volumes as 0. The tool now shows three readings: €6m, €18m and €36m. The spread is a finding in itself.
 
 ## Checks
 

@@ -26,7 +26,7 @@ const dept = (d) => String(d ?? '').replace(/^0+(?=\w{2})/, '');
 const GENERIC = /^(eau potable|ep|aep|principale?|service|réseau|distribution)?$/i;
 function names(r) {
   const e = r.entity.replace(/^eau potable\s*:\s*/i, '').trim();
-  return GENERIC.test(e) ? { main: r.payer, sub: `département ${dept(r.dept)}` } : { main: e, sub: `${r.payer}, département ${dept(r.dept)}` };
+  return GENERIC.test(e) ? { main: r.payer, sub: `seat in département ${dept(r.dept)}` } : { main: e, sub: `${r.payer}, seat in département ${dept(r.dept)}` };
 }
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 
@@ -34,7 +34,7 @@ function euros(r, y) {
   const rate = y === '2027' ? r.rate2027 : r.rate2026;
   if (rate == null) return null;
   const k = r.m3 * rate;
-  return { fee: k * r.coef, floor: k * 0.2, blank: k * r.blank, blankDecree: k * r.blankDecree, nodata: k * r.nodata, asset: k * r.asset, losses: k * r.losses, rate };
+  return { fee: k * r.coef, floor: k * 0.2, blank: k * r.blank, blankDecree: k * r.blankDecree, blankZero: k * r.blankZero, nodata: k * r.nodata, asset: k * r.asset, losses: k * r.losses, rate };
 }
 
 function scopeRows() {
@@ -44,7 +44,7 @@ function scopeRows() {
 
 function renderLadder() {
   const y = year(), rows = scopeRows();
-  const t = { fee: 0, floor: 0, blank: 0, blankDecree: 0, nodata: 0, asset: 0, losses: 0 };
+  const t = { fee: 0, floor: 0, blank: 0, blankDecree: 0, blankZero: 0, nodata: 0, asset: 0, losses: 0 };
   let withBlank = 0, submitted = 0, people = 0, peopleSub = 0, fireOnly = 0;
   for (const r of rows) {
     const e = euros(r, y); people += r.population || 0;
@@ -54,7 +54,7 @@ function renderLadder() {
   }
   const parts = [
     ['floor', 'Paid even by the best network', 'the 0.2 floor', t.floor],
-    ['blank', 'Blank fields in SISPEA', `under OFB's reading; ${eur(t.blankDecree)} under the decree's wording`, t.blank],
+    ['blank', 'Blank fields in SISPEA', `under OFB's reading. ${eur(t.blankDecree)} under the decree's wording, ${eur(t.blankZero)} if blank volumes count as 0`, t.blank],
     ['nodata', 'Not known', 'services with no usable data, valued at a typical network', t.nodata],
     ['asset', 'Asset records incomplete', 'plan, inventory, GIS, programme', t.asset],
     ['losses', 'Water lost in the network', 'needs fewer leaks or better metering', t.losses],
@@ -66,11 +66,11 @@ function renderLadder() {
     parts.map(([, name, , v]) => `<tr><td>${name}</td><td class="num">${int(v)}</td><td class="num">${t.fee ? (100 * v / t.fee).toFixed(0) + " %" : "–"}</td></tr>`).join('') +
     `<tr><td><strong>Total fee</strong></td><td class="num"><strong>${int(t.fee)}</strong></td><td></td></tr>`;
   const scope = [$('#scope-op').value, $('#scope-dept').value && 'département ' + dept($('#scope-dept').value)].filter(Boolean).join(', ') || 'all of metropolitan France';
-  $('#ladder-caption').textContent = `${int(rows.length)} services, ${scope}, at ${y} rates, if nothing changes by 31 March 2027: ${eur(t.fee)} a year. From the 2024 data in the SISPEA extract of 28 January 2026.`;
+  $('#ladder-caption').textContent = `${int(rows.length)} services, ${scope}, at ${y} rates, if nothing changes by 31 March 2027: ${eur(t.fee)} a year. From the 2024 data in the SISPEA extract of 28 January 2026. The bar includes ${int(withBlank - submitted)} services that were still entering data then.`;
   $('#facts').innerHTML = `
     <p><b>${int(submitted)}</b> services had submitted 2024 data with a blank field the formula needs (${int(withBlank)} counting those still entering data in January 2026).</p>
     <p><b>${int(peopleSub)}</b> people are served by those ${int(submitted)} services, of ${int(people)} in this view.</p>
-    <p><b>${int(fireOnly)}</b> services only left the fire volume DC.344 blank. Under the decree that costs nothing, under OFB's reading it means the maximum.</p>`;
+    <p><b>${int(fireOnly)}</b> services only left the fire volume DC.344 blank. Read as 0 it costs nothing, under the decree's wording it removes the performance part, under OFB's it means the maximum.</p>`;
 }
 
 function rowView(r, y) {
@@ -111,7 +111,7 @@ function payerRows(rows, y) {
 function renderPayers(rows, y, key) {
   const v = payerRows(rows, y).sort((a, b) => (b[key] ?? 0) - (a[key] ?? 0));
   $('#list tbody').innerHTML = v.slice(0, shown).map(({ r, e }) => `
-    <tr><td><div class="name">${esc(r.payer)}</div><div class="meta">département ${esc(dept(r.dept))}, ${r.n} network${r.n > 1 ? 's' : ''}</div></td>
+    <tr><td><div class="name">${esc(r.payer)}</div><div class="meta">seat in département ${esc(dept(r.dept))}, ${r.n} network${r.n > 1 ? 's' : ''}</div></td>
       <td>${esc([...r.ops].join(', '))}</td>
       <td class="num" data-label="Coefficient">${e.base ? c2(e.fee / e.base) : '–'}<div class="meta">weighted by billed m³</div></td>
       <td class="num" data-label="Fee per year">${e.base ? eur(e.fee) : 'no rate'}${e.blank + e.nodata > 0 ? `<div class="meta">${eur(e.blank + e.nodata)} of it from blank fields</div>` : ''}</td>
@@ -150,12 +150,12 @@ function openDetail(id) {
   const items = r.items ? r.items.split(' ') : [];
   const html = [];
   html.push(`<h2 id="detail-title">${esc(names(r).main)}</h2>`);
-  html.push(`<dl><dt>Collectivité</dt><dd>${esc(r.payer)}, département ${esc(dept(r.dept))}</dd>
+  html.push(`<dl><dt>Collectivité</dt><dd>${esc(r.payer)}, seat in département ${esc(dept(r.dept))}</dd>
     <dt>Operator</dt><dd>${esc(r.operatorName || r.operator)}${r.contractEnd ? `, contract ends ${r.contractEnd}` : ''}</dd>
     <dt>Agency, ${y} rate</dt><dd>${esc(r.agency)}, ${e ? '€' + e.rate.toFixed(3) + ' per m³' : 'no rate found'}</dd>
     <dt>Billed volume used</dt><dd>${int(r.m3)} m³ (${r.m3Basis === '2024' ? '2024 counted volume' : r.m3Basis === '2023' ? '2023 counted volume' : 'estimated from population'})</dd>
     <dt>SISPEA status</dt><dd>${esc(r.status)} (extract of 28 January 2026)</dd>
-    <dt>Coefficient now</dt><dd>${c2(r.coef)} under OFB's reading, ${c2(r.coefDecree)} under the decree's${e ? `. Fee ${eur(e.fee)} or ${eur(e.rate * r.m3 * r.coefDecree)} a year` : ''}</dd>
+    <dt>Coefficient now</dt><dd>${c2(r.coef)} under OFB's reading, ${c2(r.coefDecree)} under the decree's wording, ${c2(r.coefZero)} if blank volumes count as 0${e ? `. Fee ${eur(e.fee)}, ${eur(e.rate * r.m3 * r.coefDecree)} or ${eur(e.rate * r.m3 * r.coefZero)} a year` : ''}</dd>
     <dt>Once blanks are entered</dt><dd>${r.coefFixed == null ? 'cannot be estimated: no 2023 values either' : c2(r.coefFixed) + (r.basis === 'last-year' ? ' (estimate, blanks taken from the 2023 entry)' : r.basis === 'safe' ? ' or better' : '')}</dd></dl>`);
   if (blanks.length) html.push(`<h3>Blank in SISPEA 2024</h3><ul>${blanks.map((k) => `<li><code>${FIELD_CODES[k]}</code> ${FIELD_NAMES[k]}${SAFE_ZERO.includes(k) ? ': entering 0 or the real value is sure to help' : ''}</li>`).join('')}</ul>`);
   if (items.length) html.push(`<h3>Asset records not met</h3><ul>${items.map((k) => `<li>${ITEM_LABEL[k]} (worth 0.05${e ? ', ' + eur(e.rate * r.m3 * 0.05) + ' a year' : ''})</li>`).join('')}</ul>`);

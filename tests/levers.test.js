@@ -61,23 +61,31 @@ test('identity holds on every real SISPEA 2024 entity', { skip: !fs.existsSync('
   for (const r of rows) assert.ok(sumOk(levers(r)), r.id);
 });
 
-test('decree reading: a blank fire volume costs nothing, a blank plan costs 0.05', () => {
-  assert.equal(levers({ ...base, fire: null }).coefDecree, levers(base).coefStrict);
-  const full = { ...base, planA: 1, planB: 1 };
-  assert.ok(Math.abs(levers({ ...full, planA: null }).coefDecree - levers(full).coefStrict - 0.05) < 1e-9);
-});
-
-test('decree reading: a blank volume drops the performance part only', () => {
-  const l = levers({ ...base, domestic: null });
-  assert.ok(Math.abs(l.coefDecree - (1 - 0.01)) < 1e-9); // example 2 asset score 0.01 stays
+test('a fire-only blank under each reading: 0 extra, the performance part, the maximum', () => {
+  const ok = levers(base).coefStrict;
+  const l = levers({ ...base, fire: null });
+  assert.equal(l.coefZero, ok);
+  assert.ok(Math.abs(l.coefDecree - (1 - 0.01)) < 1e-9); // only the asset score 0.01 stays
   assert.equal(l.coefStrict, 1);
 });
 
-test('decree reading sits between the fixed and the strict coefficient', { skip: !fs.existsSync('data/entities_2024.json') }, () => {
+test('a blank plan costs 0.05 under blank-as-0 and the decree', () => {
+  const full = { ...base, planA: 1, planB: 1 };
+  const l = levers({ ...full, planA: null });
+  assert.ok(Math.abs(l.coefZero - levers(full).coefStrict - 0.05) < 1e-9);
+  assert.ok(Math.abs(l.coefDecree - levers(full).coefStrict - 0.05) < 1e-9);
+});
+
+test('a blank customer count only removes the ILVNC route', () => {
+  const l = levers({ ...base, customers: null });
+  assert.ok(Math.abs(l.coefDecree - (1 - 0.36 - 0.01)) < 0.006); // yield route 0.36 remains
+});
+
+test('readings are ordered: fixed <= blank-as-0 <= decree <= OFB', { skip: !fs.existsSync('data/entities_2024.json') }, () => {
   const rows = JSON.parse(fs.readFileSync('data/entities_2024.json', 'utf8'));
   for (const r of rows) {
     const l = levers(r);
-    assert.ok(l.coefDecree <= l.coefStrict + 1e-9, r.id);
-    if (l.coefFixed != null && l.basis !== 'last-year') assert.ok(l.coefFixed <= l.coefDecree + 1e-9, r.id);
+    assert.ok(l.coefZero <= l.coefDecree + 1e-9 && l.coefDecree <= l.coefStrict + 1e-9, r.id);
+    if (l.coefFixed != null && l.basis !== 'last-year') assert.ok(l.coefFixed <= l.coefZero + 1e-9, r.id);
   }
 });

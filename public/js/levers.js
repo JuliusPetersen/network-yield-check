@@ -1,10 +1,13 @@
 // What an entity will pay if nothing changes, and what each fix is worth.
 //
-// Two readings of a blank field, and the page shows both:
-//  - Decree (art. D. 213-48-26): "lorsque les informations nécessaires au calcul
-//    d'un indicateur ne sont pas renseignées, la valeur par défaut de cet
-//    indicateur est alors appliquée". A blank only zeroes the part it feeds.
-//    -> coefDecree, the lower bound.
+// Three readings of a blank field, and the page shows all three:
+//  - Blank as 0: a blank fire, export, non-domestic or renewal field counts as 0,
+//    other blanks zero the part they feed. -> coefZero, the lower bound.
+//  - Decree, literally (art. D. 213-48-26): "lorsque les informations nécessaires
+//    au calcul d'un indicateur ne sont pas renseignées, la valeur par défaut de
+//    cet indicateur est alors appliquée". Any blank volume or length zeroes the
+//    performance part, a blank customer or inhabitant count zeroes the ILVNC
+//    route, an asset blank zeroes its item. -> coefDecree.
 //  - OFB and agency guidance (Rapport national SISPEA 2024, p. 13; RMC webinar,
 //    11 Sep 2025): without the data by 31 March 2027 the fee is not modulated
 //    and the maximum coefficient applies. -> coefStrict = 1, the upper bound.
@@ -67,7 +70,7 @@ export function fixedData(r) {
 
 export function levers(r) {
   const { row, basis, blanks } = fixedData(r);
-  const out = { blanks, basis, coefStrict: 1, coefDecree: decreeCoefficient(r), coefFixed: null, blank: 0, nodata: 0, asset: 0, losses: 0, items: [], lossCut: null, via: null };
+  const out = { blanks, basis, coefStrict: 1, coefZero: zeroCoefficient(r), coefDecree: decreeCoefficient(r), coefFixed: null, blank: 0, nodata: 0, asset: 0, losses: 0, items: [], lossCut: null, via: null };
   if (!row) { out.nodata = 0.8; return out; } // no 2024 or 2023 value to estimate from
 
   const c = entityCoefficient(toInput(row));
@@ -85,12 +88,23 @@ export function levers(r) {
   return out;
 }
 
-// Decree reading: blanks in SAFE_ZERO fields count as 0 (no fire, no export...),
+// Blank-as-0 reading: blanks in SAFE_ZERO fields count as 0 (no fire, no export...),
 // other blanks leave their indicator at its default of 0 abatement.
-export function decreeCoefficient(r) {
+export function zeroCoefficient(r) {
   const row = { ...r };
   for (const f of SAFE_ZERO) if (row[f] == null) row[f] = 0;
   return entityCoefficient(toInput(row)).coefficient;
+}
+
+// Literal decree reading. entityCoefficient already zeroes the performance part
+// for blank produced, imported, exported, domestic, non-domestic or length, the
+// ILVNC route for blank customers, and each asset item for its own blank. The
+// fire volume is the one input it would read as 0, so a blank fire volume
+// zeroes the performance part here as well. A blank renewal length counts as 0.
+export function decreeCoefficient(r) {
+  const c = entityCoefficient(toInput(r));
+  if (r.fire == null && c.performance.score > 0) return Math.round((c.coefficient + c.performance.score) * 1e4) / 1e4;
+  return c.coefficient;
 }
 
 // Smallest cut in yearly non-counted volume (m³) that earns the full 0.55,

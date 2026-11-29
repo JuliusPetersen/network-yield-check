@@ -47,7 +47,8 @@ for (const r of metro) {
   const l = levers(r);
   const fixedOrTypical = l.coefFixed ?? TYPICAL;
   if (l.coefFixed == null) { l.blank = Math.round((1 - TYPICAL) * 1e4) / 1e4; l.nodata = Math.round((TYPICAL - 0.2) * 1e4) / 1e4; }
-  const blankDecree = Math.max(0, Math.round((l.coefDecree - fixedOrTypical) * 1e4) / 1e4);
+  const gap = (c) => Math.max(0, Math.round((c - fixedOrTypical) * 1e4) / 1e4);
+  const blankDecree = gap(l.coefDecree), blankZero = gap(l.coefZero);
   const v = billedVolume(r);
   const corse = r.dept === '2A' || r.dept === '2B' || r.dept === '02A' || r.dept === '02B';
   const rate = rates.agencies[corse ? 'Corse' : r.agency] ?? null;
@@ -55,7 +56,7 @@ for (const r of metro) {
     id: r.id, payer: r.payer, payerId: r.payerId, entity: r.entity, dept: r.dept, agency: r.agency,
     operator: r.operator, operatorName: r.operatorName, contractEnd: r.mode === 'Délégation' ? r.contractEnd : null, population: r.population,
     status: r.status, m3: Math.round(v.m3), m3Basis: v.basis,
-    coef: l.coefStrict, coefDecree: l.coefDecree, coefFixed: l.coefFixed, blankDecree, basis: l.basis, blanks: l.blanks.join(' '), blank: l.blank, nodata: l.nodata, asset: l.asset, losses: l.losses, via: l.via,
+    coef: l.coefStrict, coefDecree: l.coefDecree, coefZero: l.coefZero, coefFixed: l.coefFixed, blankDecree, blankZero, basis: l.basis, blanks: l.blanks.join(' '), blank: l.blank, nodata: l.nodata, asset: l.asset, losses: l.losses, via: l.via,
     items: l.items.map((i) => i.key).join(' '), lossCut: l.lossCut ? l.lossCut.m3 : null,
     rate2026: rate?.['2026'] ?? null, rate2027: rate?.['2027'] ?? null,
     flags: checks(r),
