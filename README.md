@@ -1,0 +1,71 @@
+# Network yield check
+
+Since 2026 every French drinking-water service pays its water agency a fee on the performance of its network, and one blank field in its SISPEA data can push that fee to the maximum.
+
+Live page: https://network-yield-check.bot-pulse.workers.dev (not published yet)
+
+## What it does
+
+The fee is billed m³ × the agency's rate × a coefficient between 0.2 and 1. The coefficient comes from 16 fields each service entered in SISPEA for 2024 (décret n° 2024-787). OFB says that if a needed field is still blank on 31 March 2027, the maximum coefficient applies.
+
+This tool computes the coefficient for all 9,306 services in metropolitan France from the open SISPEA extract and splits each service's fee into four parts:
+
+- the 0.2 floor every service pays,
+- blank fields that set the coefficient to 1 until someone enters them,
+- asset records that are incomplete (network plan, inventory, leak GIS, multi-year programme),
+- water lost in the network.
+
+For each service and operator contract it names the next action: which SISPEA codes to enter, which record to complete, or how many m³ of non-counted water to cut for the full performance score. A detail view lets you try a fix and see the new coefficient.
+
+## What it found (extract of 28 January 2026, 2026 rates)
+
+- 2,863 of 9,306 services, serving 11.5 million people, have at least one blank field the formula needs.
+- That is about €42m of a €206m national fee: €29m where the fix can be estimated, €13m where the service has no usable 2024 or 2023 data.
+- 1,190 services only miss fields where entering 0 or the real value is sure to help (more counted, exported or fire water never lowers the score). Most often that is the new fire-volume field DC.344.
+- Some of the largest services are among them. Vendée Eau left only the non-domestic volume blank. Métropole de Lyon published a yield but no volumes.
+
+## How the idea changed
+
+1. I started by splitting each coefficient into data gaps, asset records and losses, treating a blank as a lost part of the score. Data gaps came out at 15 % of the fee above the floor, so losses looked like the whole story.
+2. OFB's national report (June 2026) says a missing datum means no modulation at all. Rebuilt with that rule, blanks became the second largest part and the most urgent one, because the deadline is 31 March 2027.
+3. Services with no data at all first counted as fixable. They now have their own part, since nothing says what their coefficient would be.
+
+## Checks
+
+- `tests/coefficient.test.js`: the three worked examples from the agencies' joint fact sheet (coefficients 0.25, 0.58 and 0.316, fees €225,000, €116,000 and €347,600), the steps of article D. 213-48-12-6, caps and missing data.
+- `tests/levers.test.js`: the parts always add up to the coefficient, the safe-zero rule, the loss cut that earns the full score, every real entity.
+- `scripts/validate.mjs`: coefficients that councils published in their 2026 fee decisions.
+
+| Collectivité | Council figure | This model |
+|---|---|---|
+| Grand Dax | 0.43 | 0.430 |
+| CC Seille et Grand Couronné | 0.79 | 0.790 |
+| SYDEC 40 | 0.27 | 0.266 |
+| CA de Cambrai | 0.303 | 0.405 (0.306 without its 3 networks that have blanks) |
+
+## Not validated yet
+
+- The extract is from January 2026. Services can still enter 2024 data until 31 March 2027. The euros are what is at stake if nothing changes, not a forecast.
+- A blank in the open extract may be filled in the contributor space but not published.
+- The leak GIS item uses VP.246 (RMC webinar, Sept 2025). The October 2024 fact sheet names VP.247.
+- Billed m³ is approximated by counted volume.
+- Nobody who manages contracts or fills SISPEA has used it yet. See `PRODUCT_NOTES.md` for the test plan.
+
+## What exists already
+
+The official SISPEA simulator computes the same coefficient for one logged-in collectivité at a time, with no export or cross-service view. No public tool ranks services or contracts by what missing data costs (`research/novelty_log.md`, 23 searches, 29 Nov 2026).
+
+## Run it
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install pandas openpyxl xlrd
+.venv/bin/python scripts/clean.py      # needs the SISPEA 2023 and 2024 extracts in .cache/
+node scripts/build-data.mjs
+node scripts/summary.mjs
+node scripts/validate.mjs
+npm test
+```
+
+Data: SISPEA open data, OFB (data.ofb.fr). Rates: Journal officiel notices and agency pages, in `research/agency_rates.md`.
+
+Independent work, not affiliated with or endorsed by any water operator, water agency, OFB or Palantir. Built by Julius Petersen (MSc student, Nova SBE, Lisbon) with Claude Code. [LinkedIn](https://www.linkedin.com/in/julius-petersen-is)
