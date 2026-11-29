@@ -25,6 +25,9 @@ Show it to three to five people: two contract or data managers at operators, two
 3. Is the euro figure the number your council looks at, or something else?
 Write down what each person says before changing the tool.
 
+## Week one at an operator
+SAUR announced a Foundry and AIP partnership with Palantir for contract management on 19 Feb 2025 (Business Wire). At an operator like that: the head of contract management decides who gets a call before 31 March 2027; contract managers and SISPEA contributors act. Join the contract register to SISPEA entity IDs and to the data behind the annual delegate report. Days 1 and 2, check ten blanks with two contract managers and one contributor. Days 3 and 4, rerun one region on their own data and compare three clients with the simulator. Day 5, a 30-minute session with the regional team. After the week, each contract manager has a client list with codes to enter, euros at stake and the deadline.
+
 ## Risks
 - The open extract lags the contributor space by months, so some blanks are already fixed.
 - The rule "one blank means coefficient 1" comes from OFB and agency guidance. The decree itself only defines each part.
