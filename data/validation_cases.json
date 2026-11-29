@@ -1,0 +1,6 @@
+[
+ {"name": "Grand Dax", "match": "^Grand Dax$", "published": 0.43, "source": "Grand Dax council deliberation on the 2026 fee (found via novelty search)"},
+ {"name": "CA de Cambrai", "match": "^Communauté d'Agglomération de Cambrai$", "published": 0.303, "source": "https://www.agglo-cambrai.fr/fileadmin/Public/DocumentsAdministratifs/Actes/Deliberations/2025/2025-12-18/D20251225_AR_REDEVANCES_PERFORMANCE_2026.pdf"},
+ {"name": "CC Seille et Grand Couronné", "match": "Seille.*Grand Couronn", "published": 0.79, "source": "https://www.comcom-sgc.fr/wp-content/uploads/2025/12/07-12-2025-Fixation-du-montant-de-la-redevance-pour-performance-reseaux-eau-potable-2026-.pdf"},
+ {"name": "SYDEC 40", "match": "^Syndicat Mixte Départemental d.Equipement des Communes des Landes$", "published": 0.27, "source": "https://www.sydec40.fr/wp-content/uploads/2026/06/RAPPORT-CD-EAU-DU-25-JUIN-2026.pdf (73 % abatement)"}
+]

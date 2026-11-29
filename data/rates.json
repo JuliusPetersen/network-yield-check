@@ -1,7 +1,11 @@
-{ "note": "draft, replaced once research/agency_rates.md is final",
+{ "unit": "EUR per m3 billed, before the modulation coefficient",
+  "source": "research/agency_rates.md (JO texts and agency sites, read 29 Nov 2026)",
   "agencies": {
-    "Rhône-Méditerranée-Corse": {"2026": 0.06, "2028": 0.21},
-    "Loire-Bretagne": {"2026": 0.10, "2028": null},
-    "Adour-Garonne": {"2026": 0.14, "2028": 0.14},
-    "Rhin-Meuse": {"2026": 0.12, "2028": null}
+    "Adour-Garonne": {"2025": 0.35, "2026": 0.14, "2027": 0.14},
+    "Artois-Picardie": {"2025": 0.10, "2026": 0.10, "2027": 0.10},
+    "Loire-Bretagne": {"2025": 0.10, "2026": 0.10, "2027": 0.10},
+    "Rhin-Meuse": {"2025": 0.33, "2026": 0.12, "2027": 0.12},
+    "Rhône-Méditerranée-Corse": {"2025": 0.05, "2026": 0.06, "2027": 0.12},
+    "Corse": {"2025": 0.05, "2026": 0.06, "2027": 0.09},
+    "Seine-Normandie": {"2025": 0.085, "2026": 0.148, "2027": 0.148}
   } }

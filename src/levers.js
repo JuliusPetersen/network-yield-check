@@ -1,20 +1,36 @@
-// Splits an entity's coefficient above the 0.2 floor into three levers a
-// contract manager can act on:
-//   blank   – a field the decree needs is empty in SISPEA, so its abatement is lost
-//   asset   – the field is filled but the asset-management item is not met
-//   losses  – volumes are filled and the network loses too much water
-// Blank is an upper bound: once entered, the true value may be worse.
-import { entityCoefficient, knownShareStep } from './coefficient.js';
+// What an entity will pay if nothing changes, and what each fix is worth.
+//
+// Rule for blanks: the agencies and OFB state that if a datum needed for the
+// coefficient is not in SISPEA by 31 March 2027, the fee is not modulated and
+// the maximum coefficient (1) applies (OFB, Rapport national SISPEA 2024, p. 13;
+// Agence RMC webinar, 11 Sep 2025). So one blank field means coefficient 1.
+//
+// Three levers, adding up to (coefficient if nothing changes) − 0.2:
+//   blank  – entering the blank fields (worth: strict coefficient − fixed coefficient)
+//   asset  – the asset-management items not met once data is complete
+//   losses – the performance score missing because the network loses water
+import { entityCoefficient } from './coefficient.js';
+
+// The 16 SISPEA fields the agencies list as needed for the 2026 coefficient.
+export const REQUIRED = ['produced', 'imported', 'exported', 'domestic', 'nonDomestic', 'fire', 'inhabitants', 'customers', 'lengthKm', 'planA', 'planB', 'materialsPct', 'agePct', 'gis246', 'programme', 'renewed5y'];
+export const FIELD_CODES = {
+  produced: 'VP.059', imported: 'VP.060', exported: 'VP.061', domestic: 'VP.063', nonDomestic: 'VP.201', fire: 'DC.344',
+  inhabitants: 'D101.0', customers: 'VP.056', lengthKm: 'VP.077', planA: 'VP.236', planB: 'VP.237', materialsPct: 'VP.239',
+  agePct: 'VP.241', gis246: 'VP.246', programme: 'VP.248', renewed5y: 'VP.140',
+};
+// Fields where any true value is at least as good as 0: more counted, exported
+// or fire water never lowers the score (for any network with under 500 m³
+// entering per km per day, i.e. all of them), and renewal only adds. So
+// entering 0 gives a coefficient the entity is sure to reach or beat.
+export const SAFE_ZERO = ['exported', 'nonDomestic', 'fire', 'renewed5y'];
 
 export const ITEMS = [
-  { key: 'plan', label: 'Up-to-date network plan', fields: ['planA', 'planB'] },
-  { key: 'materials', label: 'Materials and diameters known', fields: ['materialsPct'] },
-  { key: 'age', label: 'Laying dates known', fields: ['agePct'] },
-  { key: 'gis', label: 'Leak records in a GIS', fields: ['gis246'] },
-  { key: 'programme', label: 'Multi-year leak and renewal programme', fields: ['programme'] },
+  { key: 'plan', label: 'Up-to-date network plan' },
+  { key: 'materials', label: 'Materials and diameters known' },
+  { key: 'age', label: 'Laying dates known' },
+  { key: 'gis', label: 'Leak records in a GIS' },
+  { key: 'programme', label: 'Multi-year leak and renewal programme' },
 ];
-const VOLUME_FIELDS = ['produced', 'imported', 'exported', 'domestic', 'nonDomestic', 'lengthKm'];
-export const SAFE_ZERO = ['exported', 'nonDomestic', 'fire'];
 
 export function toInput(r) {
   const renewalRate = r.renewed5y != null && r.lengthKm > 0 ? (100 * r.renewed5y) / 5 / r.lengthKm : null;
@@ -27,37 +43,40 @@ export function toInput(r) {
   };
 }
 
-const isBlank = (r, fields) => fields.some((f) => r[f] == null);
+// Data as it would be once the blanks are entered.
+// basis: 'complete' (nothing blank), 'safe' (only SAFE_ZERO fields blank, set to 0:
+// a sure result), 'last-year' (other blanks taken from the entity's 2023 entry:
+// an estimate), 'unknown' (blanks with no 2023 value either).
+export function fixedData(r) {
+  const blanks = REQUIRED.filter((f) => r[f] == null);
+  if (blanks.length === 0) return { row: r, basis: 'complete', blanks };
+  const row = { ...r };
+  let basis = 'safe';
+  for (const f of blanks) {
+    if (SAFE_ZERO.includes(f)) row[f] = 0;
+    else if (r.prev && r.prev[f] != null) { row[f] = r.prev[f]; basis = 'last-year'; }
+    else return { row: null, basis: 'unknown', blanks };
+  }
+  return { row, basis, blanks };
+}
 
 export function levers(r) {
-  const c = entityCoefficient(toInput(r));
-  const out = { coefficient: c.coefficient, blank: 0, asset: 0, losses: 0, items: [], lossCut: null, via: c.performance.via ?? null };
+  const { row, basis, blanks } = fixedData(r);
+  const out = { blanks, basis, coefStrict: 1, coefFixed: null, blank: 0, asset: 0, losses: 0, items: [], lossCut: null, via: null };
+  if (!row) { out.blank = 0.8; return out; } // nothing to compute a fixed value from
 
-  const perfGap = 0.55 - c.performance.score;
-  const volumesBlank = isBlank(r, VOLUME_FIELDS) || !(r.lengthKm > 0);
-  if (volumesBlank) out.blank += perfGap;
-  else out.losses += perfGap;
-
+  const c = entityCoefficient(toInput(row));
+  out.coefFixed = c.coefficient;
+  out.coefStrict = blanks.length ? 1 : c.coefficient;
+  out.blank = round(out.coefStrict - c.coefficient);
+  out.via = c.performance.via ?? null;
+  out.losses = round(0.55 - c.performance.score);
   c.asset.parts.forEach((value, i) => {
-    const item = ITEMS[i];
     const gap = 0.05 * (1 - value);
-    const blank = isBlank(r, item.fields);
-    if (gap > 1e-9) {
-      if (blank) out.blank += gap; else out.asset += gap;
-      out.items.push({ key: item.key, label: item.label, value, gap: round(gap), blank });
-    }
+    if (gap > 1e-9) { out.asset += gap; out.items.push({ key: ITEMS[i].key, label: ITEMS[i].label, value, gap: round(gap) }); }
   });
-
-  if (!volumesBlank && perfGap > 1e-9 && c.entering > 0) out.lossCut = lossCutToFullScore(r, c);
-
-  // Blank fields where any true value can only help: more counted or exported
-  // water never lowers the score (for any network with under 500 m³ entering
-  // per km per day, i.e. all of them). Entering 0 is therefore a safe lower bound.
-  out.blankFields = [...VOLUME_FIELDS, 'customers', 'planA', 'planB', 'materialsPct', 'agePct', 'gis246', 'programme'].filter((f) => r[f] == null);
-  const safe = { ...r };
-  for (const f of SAFE_ZERO) if (safe[f] == null) safe[f] = 0;
-  out.coefIfZero = entityCoefficient(toInput(safe)).coefficient;
-  out.blank = round(out.blank); out.asset = round(out.asset); out.losses = round(out.losses);
+  out.asset = round(out.asset);
+  if (c.entering > 0 && row.lengthKm > 0 && out.losses > 1e-9) out.lossCut = lossCutToFullScore(row, c);
   return out;
 }
 
@@ -68,18 +87,15 @@ export function lossCutToFullScore(r, c) {
   const nonCounted = entering - counted;
   const ilc = Math.min(25, counted / (L * 365));
   // Yield route: 2.75 % × (100·counted/entering − ILC/5 − 65) ≥ 0.55  ⇔  weighted yield ≥ 85.
-  const enteringForYield = (100 * counted) / (85 + ilc / 5);
-  const cutYield = Math.max(0, entering - enteringForYield);
-  // ILVNC route: 0.55 − 5·(ILVNC/D − 0.04) ≥ 0.55  ⇔  ILVNC ≤ 0.04·D.
+  const cutYield = Math.max(0, entering - (100 * counted) / (85 + ilc / 5));
+  // ILVNC route: 0.55 − 5·(ILVNC/D − 0.04) ≥ 0.55  ⇔  non-counted ≤ 0.04·customers·365.
   let cutIlvnc = Infinity;
   if (r.customers > 0) {
     const cust = (r.inhabitants ?? 0) > 5 * r.customers ? r.inhabitants / 5 : r.customers;
-    const allowed = 0.04 * (cust / L) * L * 365;
-    cutIlvnc = Math.max(0, nonCounted - allowed);
+    cutIlvnc = Math.max(0, nonCounted - 0.04 * cust * 365);
   }
   const cut = Math.min(cutYield, cutIlvnc);
   return { m3: Math.round(cut), shareOfLosses: nonCounted > 0 ? round(cut / nonCounted, 3) : 0 };
 }
 
 function round(x, d = 4) { return Math.round(x * 10 ** d) / 10 ** d; }
-export { knownShareStep };

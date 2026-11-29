@@ -15,14 +15,17 @@ function block(a, rateKey = 'rate2026') {
 }
 const by = (k) => Object.fromEntries([...new Set(rows.map((x) => x[k]))].map((v) => [v, block(rows.filter((x) => x[k] === v))]));
 const s = { national: block(rows), byOperator: by('operator'), byAgency: by('agency') };
-// asset items
-const itemCount = {};
-for (const x of rows) for (const t of (x.items || '').split(' ').filter(Boolean)) { const k = t.replace('?', '') + (t.endsWith('?') ? ' blank' : ' not met'); itemCount[k] = (itemCount[k] || 0) + 1; }
-s.items = itemCount;
+const count = (key) => { const m = {}; for (const x of rows) for (const t of (x[key] || '').split(' ').filter(Boolean)) m[t] = (m[t] || 0) + 1; return m; };
+s.items = count('items'); s.blankFields = count('blanks');
+s.basis = rows.reduce((m, x) => (m[x.basis] = (m[x.basis] || 0) + 1, m), {});
+s.blankOnly = { ...block(rows.filter((x) => x.blanks)), y2027: block(rows.filter((x) => x.blanks), 'rate2027') };
+s.national2027 = block(rows, 'rate2027');
+const itemCount = s.items;
 s.flags = rows.filter((x) => x.flags.length).length;
 fs.writeFileSync('public/data/summary.json', JSON.stringify(s, null, 1));
 const f = (n) => Math.round(n).toLocaleString('en-GB');
 const n = s.national;
 console.log('national', n.entities, 'entities', f(n.m3), 'm3; fee', f(n.fee), 'floor', f(n.floor), 'blank', f(n.blank), 'asset', f(n.asset), 'losses', f(n.losses), 'coefW', n.coefWeighted.toFixed(3), 'atMax', n.atMax, 'atFloor', n.atFloor);
 for (const [k, b] of Object.entries(s.byOperator).sort((a, b) => b[1].m3 - a[1].m3)) console.log(k.padEnd(16), b.entities, 'coefW', b.coefWeighted.toFixed(3), 'blank', f(b.blank), 'asset', f(b.asset), 'losses', f(b.losses), 'withRate', b.withRate);
-console.log(itemCount, 'flagged', s.flags);
+console.log(itemCount, s.blankFields, s.basis, 'flagged', s.flags);
+const b=s.blankOnly; console.log('entities with a blank', b.entities, 'pop', f(b.population), 'm3', f(b.m3), 'blank eur 2026', f(b.blank), '2027', f(b.y2027.blank)); console.log('national 2027 fee', f(s.national2027.fee), 'blank', f(s.national2027.blank));

@@ -36,14 +36,15 @@ for (const r of rows) {
   if (!r.distribution || OVERSEAS.has(r.agency)) continue;
   const l = levers(r);
   const v = billedVolume(r);
-  const rate = rates.agencies[r.agency] ?? null;
+  const corse = r.dept === '2A' || r.dept === '2B' || r.dept === '02A' || r.dept === '02B';
+  const rate = rates.agencies[corse ? 'Corse' : r.agency] ?? null;
   out.push({
     id: r.id, payer: r.payer, payerId: r.payerId, entity: r.entity, dept: r.dept, agency: r.agency,
     operator: r.operator, operatorName: r.operatorName, contractEnd: r.contractEnd, population: r.population,
     status: r.status, m3: Math.round(v.m3), m3Basis: v.basis,
-    coef: l.coefficient, coefIfZero: l.coefIfZero, blankFields: l.blankFields.join(' '), blank: l.blank, asset: l.asset, losses: l.losses, via: l.via,
-    items: l.items.map((i) => i.key + (i.blank ? '?' : '')).join(' '), lossCut: l.lossCut ? l.lossCut.m3 : null,
-    rate2026: rate?.['2026'] ?? null, rate2028: rate?.['2028'] ?? null,
+    coef: l.coefStrict, coefFixed: l.coefFixed, basis: l.basis, blanks: l.blanks.join(' '), blank: l.blank, asset: l.asset, losses: l.losses, via: l.via,
+    items: l.items.map((i) => i.key).join(' '), lossCut: l.lossCut ? l.lossCut.m3 : null,
+    rate2026: rate?.['2026'] ?? null, rate2027: rate?.['2027'] ?? null,
     flags: checks(r),
     in: INPUT_KEYS.map((k) => r[k] ?? null),
   });

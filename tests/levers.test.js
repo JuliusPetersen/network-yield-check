@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { levers, toInput } from '../src/levers.js';
+import { levers, toInput, REQUIRED } from '../src/levers.js';
 import { entityCoefficient } from '../src/coefficient.js';
 
 const base = {
@@ -9,24 +9,38 @@ const base = {
   lengthKm: 500, customers: 20_000, inhabitants: 30_000, renewed5y: 0,
   planA: 0, planB: 0, materialsPct: 50, agePct: 10, gis246: 0, programme: 0,
 };
+const sumOk = (l) => Math.abs(l.blank + l.asset + l.losses - (l.coefStrict - 0.2)) < 1e-3;
 
-test('levers add up to coefficient minus the 0.2 floor', () => {
+test('complete data: no blank lever, levers add up to coefficient − 0.2', () => {
   const l = levers(base);
-  assert.ok(Math.abs(l.blank + l.asset + l.losses - (l.coefficient - 0.2)) < 1e-3);
+  assert.equal(l.basis, 'complete');
   assert.equal(l.blank, 0);
+  assert.ok(sumOk(l));
+  assert.ok(Math.abs(l.coefStrict - 0.58) < 0.006); // agencies' example 2
 });
 
-test('blank volumes put the whole performance gap in "blank"', () => {
-  const l = levers({ ...base, domestic: null });
-  assert.ok(Math.abs(l.blank - 0.55) < 1e-9);
-  assert.equal(l.losses, 0);
+test('one blank field means coefficient 1 until it is entered', () => {
+  const l = levers({ ...base, fire: null });
+  assert.equal(l.coefStrict, 1);
+  assert.equal(l.basis, 'safe');
+  assert.ok(Math.abs(l.coefFixed - levers(base).coefStrict) < 1e-9);
+  assert.ok(sumOk(l));
 });
 
-test('blank asset field counts as blank, zero counts as asset gap', () => {
-  const a = levers({ ...base, programme: null });
-  const b = levers({ ...base, programme: 0 });
-  assert.equal(a.items.find((i) => i.key === 'programme').blank, true);
-  assert.equal(b.items.find((i) => i.key === 'programme').blank, false);
+test('a blank non-domestic volume: any true value is at least as good as 0', () => {
+  const l = levers({ ...base, nonDomestic: null });
+  for (const v of [0, 1000, 100_000, 400_000]) {
+    const c = levers({ ...base, nonDomestic: v }).coefStrict;
+    assert.ok(c <= l.coefFixed + 1e-9, `value ${v} gave ${c}`);
+  }
+});
+
+test('a blank produced volume is filled from 2023 and marked as an estimate', () => {
+  const l = levers({ ...base, produced: null, prev: { produced: 2_400_000 } });
+  assert.equal(l.basis, 'last-year');
+  const u = levers({ ...base, produced: null, prev: null });
+  assert.equal(u.basis, 'unknown');
+  assert.equal(u.coefStrict, 1);
 });
 
 test('the suggested loss cut earns the full 0.55 performance score', () => {
@@ -38,25 +52,9 @@ test('the suggested loss cut earns the full 0.55 performance score', () => {
   assert.ok(before.performance.score < 0.55);
 });
 
+test('the 16 required fields match the agencies list', () => assert.equal(REQUIRED.length, 16));
+
 test('identity holds on every real SISPEA 2024 entity', { skip: !fs.existsSync('data/entities_2024.json') }, () => {
   const rows = JSON.parse(fs.readFileSync('data/entities_2024.json', 'utf8'));
-  for (const r of rows) {
-    const l = levers(r);
-    assert.ok(Math.abs(l.blank + l.asset + l.losses - (l.coefficient - 0.2)) < 2e-3, r.id);
-  }
-});
-
-test('a blank non-domestic volume: entering 0 is a safe lower bound', () => {
-  const r = { ...base, nonDomestic: null };
-  const l = levers(r);
-  assert.ok(l.coefIfZero < l.coefficient);
-  for (const v of [0, 1000, 100_000, 400_000]) {
-    const c = levers({ ...base, nonDomestic: v }).coefficient;
-    assert.ok(c <= l.coefIfZero + 1e-9, `value ${v} gave ${c}`);
-  }
-});
-
-test('a blank imported volume is not treated as safe', () => {
-  const l = levers({ ...base, imported: null });
-  assert.equal(l.coefIfZero, l.coefficient);
+  for (const r of rows) assert.ok(sumOk(levers(r)), r.id);
 });
