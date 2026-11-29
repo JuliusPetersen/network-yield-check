@@ -13,7 +13,8 @@ const INPUT_KEYS = ['produced', 'imported', 'exported', 'domestic', 'nonDomestic
 
 const plausible = (m3, pop) => !(pop > 1000 && m3 / pop > 200);
 function billedVolume(r) {
-  if (r.domestic != null && r.nonDomestic != null && plausible(r.domestic + r.nonDomestic, r.population)) return { m3: r.domestic + r.nonDomestic, basis: '2024' };
+  // A blank non-domestic volume counts as 0 here: the domestic volume alone is still the best figure.
+  if (r.domestic != null && plausible(r.domestic + (r.nonDomestic ?? 0), r.population)) return { m3: r.domestic + (r.nonDomestic ?? 0), basis: '2024' };
   const p = r.prev;
   if (p && p.domestic != null && p.nonDomestic != null && plausible(p.domestic + p.nonDomestic, r.population)) return { m3: p.domestic + p.nonDomestic, basis: '2023' };
   if (r.population) return { m3: r.population * M3_PER_PERSON, basis: 'population' };
@@ -34,10 +35,19 @@ function checks(r) {
   return f;
 }
 
+const metro = rows.filter((r) => r.distribution && !OVERSEAS.has(r.agency));
+// Central estimate for services with no usable data: the volume-weighted
+// coefficient of services whose data is complete.
+let wsum = 0, csum = 0;
+for (const r of metro) { const l = levers(r); if (l.basis !== 'complete') continue; const v = billedVolume(r).m3; wsum += v; csum += v * l.coefFixed; }
+const TYPICAL = Math.round((csum / wsum) * 1e4) / 1e4;
+
 const out = [];
-for (const r of rows) {
-  if (!r.distribution || OVERSEAS.has(r.agency)) continue;
+for (const r of metro) {
   const l = levers(r);
+  const fixedOrTypical = l.coefFixed ?? TYPICAL;
+  if (l.coefFixed == null) { l.blank = Math.round((1 - TYPICAL) * 1e4) / 1e4; l.nodata = Math.round((TYPICAL - 0.2) * 1e4) / 1e4; }
+  const blankDecree = Math.max(0, Math.round((l.coefDecree - fixedOrTypical) * 1e4) / 1e4);
   const v = billedVolume(r);
   const corse = r.dept === '2A' || r.dept === '2B' || r.dept === '02A' || r.dept === '02B';
   const rate = rates.agencies[corse ? 'Corse' : r.agency] ?? null;
@@ -45,7 +55,7 @@ for (const r of rows) {
     id: r.id, payer: r.payer, payerId: r.payerId, entity: r.entity, dept: r.dept, agency: r.agency,
     operator: r.operator, operatorName: r.operatorName, contractEnd: r.mode === 'Délégation' ? r.contractEnd : null, population: r.population,
     status: r.status, m3: Math.round(v.m3), m3Basis: v.basis,
-    coef: l.coefStrict, coefFixed: l.coefFixed, basis: l.basis, blanks: l.blanks.join(' '), blank: l.blank, nodata: l.nodata, asset: l.asset, losses: l.losses, via: l.via,
+    coef: l.coefStrict, coefDecree: l.coefDecree, coefFixed: l.coefFixed, blankDecree, basis: l.basis, blanks: l.blanks.join(' '), blank: l.blank, nodata: l.nodata, asset: l.asset, losses: l.losses, via: l.via,
     items: l.items.map((i) => i.key).join(' '), lossCut: l.lossCut ? l.lossCut.m3 : null,
     rate2026: rate?.['2026'] ?? null, rate2027: rate?.['2027'] ?? null,
     flags: checks(r),
@@ -56,5 +66,5 @@ fs.mkdirSync('public/data', { recursive: true });
 fs.mkdirSync('public/js', { recursive: true });
 for (const f of ['coefficient.js', 'levers.js']) fs.copyFileSync(`src/${f}`, `public/js/${f}`);
 const cols = Object.keys(out[0]);
-fs.writeFileSync('public/data/entities.json', JSON.stringify({ inputKeys: INPUT_KEYS, rates, cols, rows: out.map((o) => cols.map((c) => o[c])) }));
-console.log(out.length, 'rows,', (fs.statSync('public/data/entities.json').size / 1e6).toFixed(1), 'MB');
+fs.writeFileSync('public/data/entities.json', JSON.stringify({ inputKeys: INPUT_KEYS, rates, typical: TYPICAL, cols, rows: out.map((o) => cols.map((c) => o[c])) }));
+console.log('typical coefficient', TYPICAL, out.length, 'rows,', (fs.statSync('public/data/entities.json').size / 1e6).toFixed(1), 'MB');

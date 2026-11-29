@@ -18,9 +18,10 @@
 
 <main>
 <section class="intro" aria-labelledby="title">
-  <h1 id="title">One blank field in SISPEA can make a French water service pay the maximum leak fee</h1>
-  <p class="lead">Since 2026 every drinking-water service pays its water agency a fee on the performance of its network: billed m³ × the agency's rate × a coefficient between 0.2 (best) and 1. The coefficient comes from the service's 2024 data in SISPEA. If a field the formula needs is still blank on 31 March 2027, the coefficient is 1.</p>
-  <p class="lead">This page computes the coefficient for every service in the open SISPEA extract and shows, per service and per operator contract, which fix is worth most: entering blank fields, completing asset records, or cutting losses.</p>
+  <h1 id="title">1,677 French water services filed their 2024 data with gaps that could raise their leak fee by €6m to €36m a year</h1>
+  <p class="lead">Since 2025 every drinking-water service pays its water agency a fee on the performance of its network. It is billed m³ × the agency's rate × a coefficient between 0.2 (best) and 1. From 2026 the coefficient is set by the service's 2024 data in SISPEA.</p>
+  <p class="lead">What a blank field costs depends on which text you read. The decree gives the one indicator it feeds a default value (art. D. 213-48-26). OFB's national report says that without the data by 31 March 2027 the maximum coefficient applies. The low end of the range is the decree, the high end is OFB.</p>
+  <p class="lead">This page computes both for every service in the open SISPEA extract and shows, per service, collectivité and operator, which fix is worth most: entering blank fields, completing asset records, or cutting losses.</p>
 </section>
 
 <section class="ladder-block" aria-labelledby="ladder-title">
@@ -53,6 +54,8 @@
       <option value="assetEur">Euros from asset records</option>
       <option value="contractEnd">Contract end date</option>
     </select>
+    <label for="group">Show</label>
+    <select id="group"><option value="service">each service</option><option value="payer">each collectivité</option></select>
     <label for="search">Find a service</label>
     <input id="search" type="search" placeholder="Name of service or collectivité" autocomplete="off">
   </div>
@@ -78,8 +81,8 @@
 </dialog>
 
 <section class="method" aria-labelledby="week-title">
-  <h2 id="week-title">Week one with an operator's contract team</h2>
-  <p>How I would take this from public data to a team that uses it, at a water operator that already runs its contracts on a data platform. SAUR announced such a partnership with Palantir in <a href="https://www.businesswire.com/news/home/20250219489324/en/Palantir-and-SAUR-Announce-a-Strategic-Partnership-to-Enhance-Contract-Management-with-Generative-AI">February 2025</a>, for visibility into its contracts.</p>
+  <h2 id="week-title">How this would run at an operator</h2>
+  <p>How I would take this from public data to a team that uses it, at a water operator that already runs its contracts on a data platform. Example: <a href="?op=SAUR&amp;view=payer">SAUR's 607 networks by collectivité</a>. SAUR announced such a partnership with Palantir in <a href="https://www.businesswire.com/news/home/20250219489324/en/Palantir-and-SAUR-Announce-a-Strategic-Partnership-to-Enhance-Contract-Management-with-Generative-AI">February 2025</a>, for visibility into its contracts.</p>
   <ul>
     <li><strong>Who decides:</strong> the head of contract management decides which clients get a call before 31 March 2027. The people who act are the contract managers and the staff who fill SISPEA for each collectivité under the contract.</li>
     <li><strong>Data to join:</strong> the contract register (client, contract number, end date) to SISPEA entity IDs, the data each team holds for the annual delegate report (volumes, network length, plan and inventory status), and the SISPEA status per service. The public extract only stands in until that access is agreed.</li>
@@ -87,6 +90,7 @@
     <li><strong>Days 3 and 4:</strong> replace the public extract with their own fields for one region, rerun the coefficient, and compare it with the simulator result for three clients.</li>
     <li><strong>Day 5:</strong> a 30-minute session with the regional team on the list: what each action means, who enters what, and how to check the coefficient afterwards.</li>
     <li><strong>After the week:</strong> each contract manager has a list of their clients with the SISPEA codes to enter, the euros at stake and the deadline, instead of opening the simulator client by client.</li>
+    <li><strong>Until 31 March 2027:</strong> the operator's SISPEA access replaces the open extract and the list refreshes each week. The regional teams review it on Mondays. Success means 90 % of the portfolio's blank fields closed by 15 March 2027, checked against the simulator for a sample of clients.</li>
   </ul>
 </section>
 
@@ -96,20 +100,22 @@
   <ul>
     <li><strong>A, network performance, 0 to 0.55:</strong> the better of two scores. One from the weighted primary yield (counted ÷ entering volume, minus a fifth of consumption per km). One from non-counted volume per km relative to customers per km.</li>
     <li><strong>B, asset management, 0 to 0.25:</strong> 0.05 for each of five items: an up-to-date network plan, materials and diameters known, laying dates known (stepped from 50 % to 95 % of length), leak records in a GIS, and a multi-year leak and renewal programme.</li>
-    <li><strong>Blank fields:</strong> OFB's national SISPEA report (June 2026) says that without the data by 31 March 2027 the fee is not modulated and the maximum coefficient applies. The page treats one blank among the 16 fields the agencies list as coefficient 1.</li>
+    <li><strong>Blank fields, two readings:</strong> the decree says that when the data for an indicator is missing, that indicator takes its default value (art. D. 213-48-26). Read that way, a blank volume or length removes the performance part, a blank asset field removes that item, and a blank fire or export volume counts as 0. OFB's national SISPEA report (June 2026, p. 13) says that without the data by 31 March 2027 the fee is not modulated at all, so the coefficient is 1. The page shows the OFB reading in the bar and the decree reading next to it. Which one the agencies apply is the first thing to ask them.</li>
     <li><strong>Once entered:</strong> for fields where any true value helps (non-domestic, exported and fire volumes, renewed length), the page enters 0, so the service is sure to reach that coefficient or better. Other blanks take the service's own 2023 value, marked as an estimate. Without a 2023 value the page shows no estimate.</li>
-    <li><strong>Euros:</strong> billed m³ is approximated by the 2024 counted volume, then 2023, then population × 54 m³. Rates are the base rates each agency published for 2026 and 2027.</li>
+    <li><strong>No usable data:</strong> 1,298 services have blanks with no 2023 value either. The page values them at the coefficient of a typical service with complete data (0.42, weighted by volume), and marks the rest as unknown.</li>
+    <li><strong>Euros:</strong> billed m³ is approximated by the 2024 counted volume (8,090 services), then 2023 (189), then population × 54 m³ (1,006). Rates are the base rates each agency published for 2026 and 2027.</li>
   </ul>
   <h3>Checked against councils' own figures</h3>
   <p>Councils had to vote the 2026 surcharge before their first 2026 bill, from the official simulator. Four published decisions found so far:</p>
   <table id="validation" class="validation"></table>
-  <p>Cambrai is the useful miss: three of its eight networks have blanks in the January 2026 extract. Without them the model gives 0.306, so the council most likely filled those fields when it ran the simulator.</p>
+  <p>Cambrai is the useful miss. Three of its eight networks have blanks in the January 2026 extract. Without them the model gives 0.306, so the council most likely filled those fields when it ran the simulator. Sources: Grand Dax council decision DEL20251217-23 (December 2025, seen in its published agenda), <a href="https://www.agglo-cambrai.fr/fileadmin/Public/DocumentsAdministratifs/Actes/Deliberations/2025/2025-12-18/D20251225_AR_REDEVANCES_PERFORMANCE_2026.pdf">CA de Cambrai</a>, <a href="https://www.comcom-sgc.fr/wp-content/uploads/2025/12/07-12-2025-Fixation-du-montant-de-la-redevance-pour-performance-reseaux-eau-potable-2026-.pdf">CC Seille et Grand Couronné</a>, <a href="https://www.sydec40.fr/wp-content/uploads/2026/06/RAPPORT-CD-EAU-DU-25-JUIN-2026.pdf">SYDEC 40</a> (73 % abatement out of 80 %).</p>
 
   <h3>What this does not know yet</h3>
   <ul>
     <li>The open extract is dated 28 January 2026. Services can still enter or correct 2024 data until 31 March 2027, and many will have done so. The euros at stake are what remains if nothing changes, not a forecast.</li>
     <li>A field blank in the extract may be filled in the contributor space but not yet published.</li>
-    <li>RMC's webinar of September 2025 maps the leak GIS item to VP.246, the joint agency fact sheet of October 2024 to VP.247. The page uses VP.246.</li>
+    <li>RMC's webinar of September 2025 maps the leak GIS item to VP.246, the joint agency fact sheet of October 2024 to VP.247. The page uses VP.246. With VP.247, 1,451 services move by 0.05 (306 up, 1,145 down) and the national fee falls by about €0.3m. Cambrai's complete networks give 0.299 instead of 0.306.</li>
+    <li>2,863 services have a blank in the extract, but 1,186 of them had not finished entering 2024 data in January 2026. The headline uses the 1,677 that had submitted.</li>
     <li>Not tested with contract managers or council staff yet. The next step is to show it to three to five of them (see the repository).</li>
   </ul>
 

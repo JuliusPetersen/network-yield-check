@@ -28,9 +28,16 @@ Write down what each person says before changing the tool.
 ## Week one at an operator
 SAUR announced a Foundry and AIP partnership with Palantir for contract management on 19 Feb 2025 (Business Wire). At an operator like that: the head of contract management decides who gets a call before 31 March 2027; contract managers and SISPEA contributors act. Join the contract register to SISPEA entity IDs and to the data behind the annual delegate report. Days 1 and 2, check ten blanks with two contract managers and one contributor. Days 3 and 4, rerun one region on their own data and compare three clients with the simulator. Day 5, a 30-minute session with the regional team. After the week, each contract manager has a client list with codes to enter, euros at stake and the deadline.
 
+## How it would run as a deployment
+- Data: the operator's own SISPEA entries under its mandate and its contract register, not the open extract.
+- Refresh: a weekly rerun of the coefficient per service until 31 March 2027.
+- Users: regional contract managers review the list each Monday; SISPEA contributors enter the codes it names.
+- Training: one hour for the contributors on the 16 fields and the safe-zero rule.
+- Adoption metric: 90 % of the portfolio's blank fields closed by 15 March 2027, checked against the simulator for a sample of clients.
+
 ## Risks
 - The open extract lags the contributor space by months, so some blanks are already fixed.
-- The rule "one blank means coefficient 1" comes from OFB and agency guidance. The decree itself only defines each part.
+- The decree (art. D. 213-48-26) gives a missing indicator its default value; OFB and agency guidance say a missing datum means the maximum coefficient. The tool shows both. Which one the agencies apply in 2027 is open.
 - A large service with no data can dominate a département total.
 
 ## Out of scope

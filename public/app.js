@@ -11,6 +11,7 @@ const FIELD_NAMES = {
 };
 const ITEM_LABEL = Object.fromEntries(ITEMS.map((i) => [i.key, i.label]));
 const PAGE = 50;
+const SUBMITTED = new Set(['Publié non vérifié', 'Confirmé / publié', 'En attente de vérification']);
 let DATA = [], INPUT_KEYS = [], VALIDATION = [], shown = PAGE;
 
 const eur = (n) => {
@@ -33,7 +34,7 @@ function euros(r, y) {
   const rate = y === '2027' ? r.rate2027 : r.rate2026;
   if (rate == null) return null;
   const k = r.m3 * rate;
-  return { fee: k * r.coef, floor: k * 0.2, blank: k * r.blank, nodata: k * r.nodata, asset: k * r.asset, losses: k * r.losses, rate };
+  return { fee: k * r.coef, floor: k * 0.2, blank: k * r.blank, blankDecree: k * r.blankDecree, nodata: k * r.nodata, asset: k * r.asset, losses: k * r.losses, rate };
 }
 
 function scopeRows() {
@@ -43,18 +44,18 @@ function scopeRows() {
 
 function renderLadder() {
   const y = year(), rows = scopeRows();
-  const t = { fee: 0, floor: 0, blank: 0, nodata: 0, asset: 0, losses: 0 };
-  let withBlank = 0, people = 0, peopleBlank = 0, safe = 0;
+  const t = { fee: 0, floor: 0, blank: 0, blankDecree: 0, nodata: 0, asset: 0, losses: 0 };
+  let withBlank = 0, submitted = 0, people = 0, peopleSub = 0, fireOnly = 0;
   for (const r of rows) {
     const e = euros(r, y); people += r.population || 0;
-    if (r.blanks) { withBlank++; peopleBlank += r.population || 0; if (r.basis === 'safe') safe++; }
+    if (r.blanks) { withBlank++; if (SUBMITTED.has(r.status)) { submitted++; peopleSub += r.population || 0; } if (r.blanks === 'fire') fireOnly++; }
     if (!e) continue;
     for (const k in t) t[k] += e[k];
   }
   const parts = [
     ['floor', 'Paid even by the best network', 'the 0.2 floor', t.floor],
-    ['blank', 'Blank fields in SISPEA', 'goes away once the fields are entered', t.blank],
-    ['nodata', 'No usable data at all', 'blanks with no 2023 value to estimate from', t.nodata],
+    ['blank', 'Blank fields in SISPEA', `under OFB's reading; ${eur(t.blankDecree)} under the decree's wording`, t.blank],
+    ['nodata', 'Not known', 'services with no usable data, valued at a typical network', t.nodata],
     ['asset', 'Asset records incomplete', 'plan, inventory, GIS, programme', t.asset],
     ['losses', 'Water lost in the network', 'needs fewer leaks or better metering', t.losses],
   ];
@@ -67,9 +68,9 @@ function renderLadder() {
   const scope = [$('#scope-op').value, $('#scope-dept').value && 'département ' + dept($('#scope-dept').value)].filter(Boolean).join(', ') || 'all of metropolitan France';
   $('#ladder-caption').textContent = `${int(rows.length)} services, ${scope}, at ${y} rates, if nothing changes by 31 March 2027: ${eur(t.fee)} a year. From the 2024 data in the SISPEA extract of 28 January 2026.`;
   $('#facts').innerHTML = `
-    <p><b>${int(withBlank)} of ${int(rows.length)}</b> services have at least one blank field the formula needs, so their coefficient is 1 for now.</p>
-    <p><b>${int(peopleBlank)}</b> people are served by those services, of ${int(people)}.</p>
-    <p><b>${int(safe)}</b> of them only miss fields where entering 0 or the real value is sure to help, mostly the fire volume DC.344 or renewed length VP.140.</p>`;
+    <p><b>${int(submitted)}</b> services had submitted 2024 data with a blank field the formula needs (${int(withBlank)} counting those still entering data in January 2026).</p>
+    <p><b>${int(peopleSub)}</b> people are served by those ${int(submitted)} services, of ${int(people)} in this view.</p>
+    <p><b>${int(fireOnly)}</b> services only left the fire volume DC.344 blank. Under the decree that costs nothing, under OFB's reading it means the maximum.</p>`;
 }
 
 function rowView(r, y) {
@@ -94,14 +95,44 @@ function mini(r) {
   return `<div class="mini" aria-hidden="true"><span class="seg blank" style="width:${w(r.blank)}"></span><span class="seg nodata" style="width:${w(r.nodata)}"></span><span class="seg asset" style="width:${w(r.asset)}"></span><span class="seg losses" style="width:${w(r.losses)}"></span></div>`;
 }
 
+function payerRows(rows, y) {
+  const m = new Map();
+  for (const r of rows) {
+    const g = m.get(r.payerId) ?? { r: { id: 'p' + r.payerId, payer: r.payer, dept: r.dept, n: 0, ops: new Set(), m3: 0, blanks: '' }, e: { fee: 0, blank: 0, nodata: 0, asset: 0, losses: 0, base: 0 } };
+    g.r.n++; g.r.ops.add(r.operator === 'Other operator' ? r.operatorName || r.operator : r.operator); g.r.m3 += r.m3;
+    if (r.blanks) g.r.blanks = 'yes';
+    const e = euros(r, y);
+    if (e) { for (const k of ['fee', 'blank', 'nodata', 'asset', 'losses']) g.e[k] += e[k]; g.e.base += r.m3 * e.rate; }
+    m.set(r.payerId, g);
+  }
+  return [...m.values()].map((g) => ({ ...g, blankEur: g.e.blank + g.e.nodata, lossEur: g.e.losses, assetEur: g.e.asset }));
+}
+
+function renderPayers(rows, y, key) {
+  const v = payerRows(rows, y).sort((a, b) => (b[key] ?? 0) - (a[key] ?? 0));
+  $('#list tbody').innerHTML = v.slice(0, shown).map(({ r, e }) => `
+    <tr><td><div class="name">${esc(r.payer)}</div><div class="meta">département ${esc(dept(r.dept))}, ${r.n} network${r.n > 1 ? 's' : ''}</div></td>
+      <td>${esc([...r.ops].join(', '))}</td>
+      <td class="num" data-label="Coefficient">${e.base ? c2(e.fee / e.base) : '–'}<div class="meta">weighted by billed m³</div></td>
+      <td class="num" data-label="Fee per year">${e.base ? eur(e.fee) : 'no rate'}${e.blank + e.nodata > 0 ? `<div class="meta">${eur(e.blank + e.nodata)} of it from blank fields</div>` : ''}</td>
+      <td>${r.blanks ? 'Open its networks to see the fields to enter' : 'No blank fields'}</td></tr>`).join('') || '<tr><td colspan="5">No collectivité matches.</td></tr>';
+  $('#list-count').textContent = `Showing ${Math.min(shown, v.length)} of ${int(v.length)} collectivités. The decree weights networks by entering volume; this view uses billed volume.`;
+  $('#more').hidden = shown >= v.length;
+}
+
 function renderList() {
+  if ($('#group').value === 'payer') {
+    const y = year(), q = $('#search').value.trim().toLowerCase();
+    const key = $('#sort').value === 'contractEnd' ? 'blankEur' : $('#sort').value;
+    return renderPayers(scopeRows().filter((r) => !q || r.payer.toLowerCase().includes(q)), y, key);
+  }
   const y = year(), q = $('#search').value.trim().toLowerCase(), key = $('#sort').value;
   let v = scopeRows().filter((r) => !q || (r.entity + ' ' + r.payer).toLowerCase().includes(q)).map((r) => rowView(r, y));
   if (key === 'contractEnd') v = v.filter((x) => x.r.contractEnd && x.r.contractEnd >= '2026').sort((a, b) => a.r.contractEnd.localeCompare(b.r.contractEnd) || b.blankEur + b.lossEur - a.blankEur - a.lossEur);
   else v.sort((a, b) => b[key] - a[key]);
   const body = v.slice(0, shown).map(({ r, e }) => `
     <tr tabindex="0" data-id="${esc(r.id)}">
-      <td><div class="name">${esc(names(r).main)}</div><div class="meta">${esc(names(r).sub)}</div></td>
+      <td><div class="name">${esc(names(r).main)}</div><div class="meta">${esc(names(r).sub)}${SUBMITTED.has(r.status) ? '' : `, SISPEA: ${esc(r.status)}`}</div></td>
       <td>${esc(r.operator === 'Other operator' ? r.operatorName || r.operator : r.operator)}${r.contractEnd ? `<div class="meta">contract ends ${r.contractEnd}</div>` : ''}</td>
       <td class="num" data-label="Coefficient">${c2(r.coef)} → ${r.coefFixed == null ? '?' : c2(r.coefFixed)}${r.basis === 'last-year' ? '<div class="est">estimate from 2023</div>' : ''}</td>
       <td class="num" data-label="Fee per year">${e ? eur(e.fee) : 'no rate'}${e && e.blank + e.nodata > 0 ? `<div class="meta">${eur(e.blank + e.nodata)} of it from blank fields</div>` : ''}${mini(r)}</td>
@@ -123,7 +154,8 @@ function openDetail(id) {
     <dt>Operator</dt><dd>${esc(r.operatorName || r.operator)}${r.contractEnd ? `, contract ends ${r.contractEnd}` : ''}</dd>
     <dt>Agency, ${y} rate</dt><dd>${esc(r.agency)}, ${e ? '€' + e.rate.toFixed(3) + ' per m³' : 'no rate found'}</dd>
     <dt>Billed volume used</dt><dd>${int(r.m3)} m³ (${r.m3Basis === '2024' ? '2024 counted volume' : r.m3Basis === '2023' ? '2023 counted volume' : 'estimated from population'})</dd>
-    <dt>Coefficient now</dt><dd>${c2(r.coef)}${e ? `, fee ${eur(e.fee)} a year` : ''}</dd>
+    <dt>SISPEA status</dt><dd>${esc(r.status)} (extract of 28 January 2026)</dd>
+    <dt>Coefficient now</dt><dd>${c2(r.coef)} under OFB's reading, ${c2(r.coefDecree)} under the decree's${e ? `. Fee ${eur(e.fee)} or ${eur(e.rate * r.m3 * r.coefDecree)} a year` : ''}</dd>
     <dt>Once blanks are entered</dt><dd>${r.coefFixed == null ? 'cannot be estimated: no 2023 values either' : c2(r.coefFixed) + (r.basis === 'last-year' ? ' (estimate, blanks taken from the 2023 entry)' : r.basis === 'safe' ? ' or better' : '')}</dd></dl>`);
   if (blanks.length) html.push(`<h3>Blank in SISPEA 2024</h3><ul>${blanks.map((k) => `<li><code>${FIELD_CODES[k]}</code> ${FIELD_NAMES[k]}${SAFE_ZERO.includes(k) ? ': entering 0 or the real value is sure to help' : ''}</li>`).join('')}</ul>`);
   if (items.length) html.push(`<h3>Asset records not met</h3><ul>${items.map((k) => `<li>${ITEM_LABEL[k]} (worth 0.05${e ? ', ' + eur(e.rate * r.m3 * 0.05) + ' a year' : ''})</li>`).join('')}</ul>`);
@@ -178,8 +210,11 @@ async function init() {
   $('#scope-op').insertAdjacentHTML('beforeend', ops.map((o) => `<option>${esc(o)}</option>`).join(''));
   const depts = [...new Set(DATA.map((r) => r.dept))].sort();
   $('#scope-dept').insertAdjacentHTML('beforeend', depts.map((o) => `<option value="${esc(o)}">${esc(dept(o))}</option>`).join(''));
+  const params = new URLSearchParams(location.search);
+  const pick = (sel, v) => { if (v && [...$(sel).options].some((o) => o.value === v)) $(sel).value = v; };
+  pick('#scope-op', params.get('op')); pick('#scope-dept', params.get('dept')); pick('#group', params.get('view'));
   const all = () => { shown = PAGE; renderLadder(); renderList(); };
-  ['#scope-op', '#scope-dept', '#sort'].forEach((s) => $(s).addEventListener('change', all));
+  ['#scope-op', '#scope-dept', '#sort', '#group'].forEach((s) => $(s).addEventListener('change', all));
   document.querySelectorAll('input[name="year"]').forEach((i) => i.addEventListener('change', all));
   $('#search').addEventListener('input', () => { shown = PAGE; renderList(); });
   $('#more').addEventListener('click', () => { shown += PAGE; renderList(); });
