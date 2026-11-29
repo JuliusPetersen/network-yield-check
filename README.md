@@ -2,7 +2,7 @@
 
 Since 2025 every French drinking-water service pays its water agency a fee on the performance of its network, modulated from 2026 by its SISPEA data. 1,677 services filed their 2024 data with gaps that could add €6m to €36m a year to that fee.
 
-Live page: https://network-yield-check.bot-pulse.workers.dev (not published yet)
+Live page: https://network-yield-check.bot-pulse.workers.dev
 
 ## What it does
 
