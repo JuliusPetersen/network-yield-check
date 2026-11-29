@@ -5,7 +5,8 @@
 // the maximum coefficient (1) applies (OFB, Rapport national SISPEA 2024, p. 13;
 // Agence RMC webinar, 11 Sep 2025). So one blank field means coefficient 1.
 //
-// Three levers, adding up to (coefficient if nothing changes) − 0.2:
+// Three levers, adding up to (coefficient if nothing changes) − 0.2
+// (plus 'nodata' when a blank has no 2023 value to estimate from):
 //   blank  – entering the blank fields (worth: strict coefficient − fixed coefficient)
 //   asset  – the asset-management items not met once data is complete
 //   losses – the performance score missing because the network loses water
@@ -62,8 +63,8 @@ export function fixedData(r) {
 
 export function levers(r) {
   const { row, basis, blanks } = fixedData(r);
-  const out = { blanks, basis, coefStrict: 1, coefFixed: null, blank: 0, asset: 0, losses: 0, items: [], lossCut: null, via: null };
-  if (!row) { out.blank = 0.8; return out; } // nothing to compute a fixed value from
+  const out = { blanks, basis, coefStrict: 1, coefFixed: null, blank: 0, nodata: 0, asset: 0, losses: 0, items: [], lossCut: null, via: null };
+  if (!row) { out.nodata = 0.8; return out; } // no 2024 or 2023 value to estimate from
 
   const c = entityCoefficient(toInput(row));
   out.coefFixed = c.coefficient;

@@ -9,7 +9,7 @@ function block(a, rateKey = 'rate2026') {
   return {
     entities: a.length, withRate: w.length, m3: sum(a, (x) => x.m3), population: sum(a, (x) => x.population || 0),
     coefWeighted: sum(a, (x) => x.m3 * x.coef) / sum(a, (x) => x.m3),
-    fee: eur('coef'), floor: sum(w, (x) => x.m3 * x[rateKey] * 0.2), blank: eur('blank'), asset: eur('asset'), losses: eur('losses'),
+    fee: eur('coef'), floor: sum(w, (x) => x.m3 * x[rateKey] * 0.2), blank: eur('blank'), nodata: eur('nodata'), asset: eur('asset'), losses: eur('losses'),
     atMax: a.filter((x) => x.coef >= 0.9999).length, atFloor: a.filter((x) => x.coef <= 0.2001).length,
   };
 }

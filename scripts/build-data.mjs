@@ -2,7 +2,7 @@
 // entity in metropolitan France) from data/entities_2024.json and data/rates.json.
 // Run: node scripts/build-data.mjs
 import fs from 'node:fs';
-import { levers } from '../src/levers.js';
+import { levers, fixedData } from '../src/levers.js';
 
 const rows = JSON.parse(fs.readFileSync('data/entities_2024.json', 'utf8'));
 const rates = JSON.parse(fs.readFileSync('data/rates.json', 'utf8'));
@@ -11,10 +11,11 @@ const M3_PER_PERSON = 54; // fallback only: ~148 L per person per day, see sourc
 
 const INPUT_KEYS = ['produced', 'imported', 'exported', 'domestic', 'nonDomestic', 'fire', 'lengthKm', 'customers', 'inhabitants', 'renewed5y', 'planA', 'planB', 'materialsPct', 'agePct', 'gis246', 'programme'];
 
+const plausible = (m3, pop) => !(pop > 1000 && m3 / pop > 200);
 function billedVolume(r) {
-  if (r.domestic != null && r.nonDomestic != null) return { m3: r.domestic + r.nonDomestic, basis: '2024' };
+  if (r.domestic != null && r.nonDomestic != null && plausible(r.domestic + r.nonDomestic, r.population)) return { m3: r.domestic + r.nonDomestic, basis: '2024' };
   const p = r.prev;
-  if (p && p.domestic != null && p.nonDomestic != null) return { m3: p.domestic + p.nonDomestic, basis: '2023' };
+  if (p && p.domestic != null && p.nonDomestic != null && plausible(p.domestic + p.nonDomestic, r.population)) return { m3: p.domestic + p.nonDomestic, basis: '2023' };
   if (r.population) return { m3: r.population * M3_PER_PERSON, basis: 'population' };
   return { m3: 0, basis: 'none' };
 }
@@ -27,6 +28,8 @@ function checks(r) {
   if (r.lengthKm === 0) f.push('Network length is 0 km');
   if (r.customers === 0 && r.domestic > 0) f.push('0 customers but domestic volume reported');
   if (r.lengthKm > 0 && cnt / (r.lengthKm * 365) > 25) f.push('Consumption per km above the cap of 25 m³/km/day; check the length');
+  const vol = (r.domestic ?? 0) + (r.nonDomestic ?? 0);
+  if (!plausible(vol, r.population)) f.push(`Counted volume of ${Math.round(vol / r.population)} m³ per inhabitant is implausible; the page uses population × 54 m³ instead`);
   if (r.status !== 'Publié non vérifié' && r.status !== 'Confirmé / publié') f.push(`SISPEA status: ${r.status}`);
   return f;
 }
@@ -40,16 +43,18 @@ for (const r of rows) {
   const rate = rates.agencies[corse ? 'Corse' : r.agency] ?? null;
   out.push({
     id: r.id, payer: r.payer, payerId: r.payerId, entity: r.entity, dept: r.dept, agency: r.agency,
-    operator: r.operator, operatorName: r.operatorName, contractEnd: r.contractEnd, population: r.population,
+    operator: r.operator, operatorName: r.operatorName, contractEnd: r.mode === 'Délégation' ? r.contractEnd : null, population: r.population,
     status: r.status, m3: Math.round(v.m3), m3Basis: v.basis,
-    coef: l.coefStrict, coefFixed: l.coefFixed, basis: l.basis, blanks: l.blanks.join(' '), blank: l.blank, asset: l.asset, losses: l.losses, via: l.via,
+    coef: l.coefStrict, coefFixed: l.coefFixed, basis: l.basis, blanks: l.blanks.join(' '), blank: l.blank, nodata: l.nodata, asset: l.asset, losses: l.losses, via: l.via,
     items: l.items.map((i) => i.key).join(' '), lossCut: l.lossCut ? l.lossCut.m3 : null,
     rate2026: rate?.['2026'] ?? null, rate2027: rate?.['2027'] ?? null,
     flags: checks(r),
-    in: INPUT_KEYS.map((k) => r[k] ?? null),
+    in: (() => { const f = fixedData(r).row; return f ? INPUT_KEYS.map((k) => f[k] ?? null) : null; })(),
   });
 }
 fs.mkdirSync('public/data', { recursive: true });
+fs.mkdirSync('public/js', { recursive: true });
+for (const f of ['coefficient.js', 'levers.js']) fs.copyFileSync(`src/${f}`, `public/js/${f}`);
 const cols = Object.keys(out[0]);
 fs.writeFileSync('public/data/entities.json', JSON.stringify({ inputKeys: INPUT_KEYS, rates, cols, rows: out.map((o) => cols.map((c) => o[c])) }));
 console.log(out.length, 'rows,', (fs.statSync('public/data/entities.json').size / 1e6).toFixed(1), 'MB');

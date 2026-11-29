@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Network yield check</title>
+<meta name="description" content="Which French drinking-water services will pay the maximum network performance fee because a SISPEA field is blank, and what each fix is worth.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="site">
+  <p class="byline">An independent analysis by <a href="https://www.linkedin.com/in/julius-petersen-is">Julius Petersen</a>, MSc student at Nova SBE, Lisbon. Not affiliated with or endorsed by any water operator, agency, OFB or Palantir.</p>
+</header>
+
+<main>
+<section class="intro" aria-labelledby="title">
+  <h1 id="title">One blank field in SISPEA can make a French water service pay the maximum leak fee</h1>
+  <p class="lead">Since 2026 every drinking-water service pays its water agency a fee on the performance of its network: billed m³ × the agency's rate × a coefficient between 0.2 (best) and 1. The coefficient comes from the service's 2024 data in SISPEA. If a field the formula needs is still blank on 31 March 2027, the coefficient is 1.</p>
+  <p class="lead">This page computes the coefficient for every service in the open SISPEA extract and shows, per service and per operator contract, which fix is worth most: entering blank fields, completing asset records, or cutting losses.</p>
+</section>
+
+<section class="ladder-block" aria-labelledby="ladder-title">
+  <div class="scope">
+    <label for="scope-op">Operator</label>
+    <select id="scope-op"><option value="">All</option></select>
+    <label for="scope-dept">Département</label>
+    <select id="scope-dept"><option value="">All</option></select>
+    <fieldset class="years">
+      <legend>Rates of</legend>
+      <label><input type="radio" name="year" value="2026" checked> 2026</label>
+      <label><input type="radio" name="year" value="2027"> 2027</label>
+    </fieldset>
+  </div>
+  <h2 id="ladder-title" class="ladder-title">Where the fee comes from</h2>
+  <p id="ladder-caption" class="caption">Loading 9,306 services…</p>
+  <div id="ladder" class="ladder" role="img" aria-describedby="ladder-table-wrap"></div>
+  <ul id="ladder-legend" class="legend"></ul>
+  <details class="table-view" id="ladder-table-wrap"><summary>Show as table</summary><table id="ladder-table"></table></details>
+  <div id="facts" class="facts"></div>
+</section>
+
+<section class="worklist" aria-labelledby="list-title">
+  <h2 id="list-title">Where to act first</h2>
+  <div class="list-controls">
+    <label for="sort">Sort by</label>
+    <select id="sort">
+      <option value="blankEur">Euros at stake from blank fields</option>
+      <option value="lossEur">Euros from losses</option>
+      <option value="assetEur">Euros from asset records</option>
+      <option value="contractEnd">Contract end date</option>
+    </select>
+    <label for="search">Find a service</label>
+    <input id="search" type="search" placeholder="Name of service or collectivité" autocomplete="off">
+  </div>
+  <div class="table-wrap">
+    <table id="list" class="list">
+      <thead><tr>
+        <th scope="col">Service</th>
+        <th scope="col">Operator</th>
+        <th scope="col" class="num">Coefficient<br><span class="sub">now → once blanks are entered</span></th>
+        <th scope="col" class="num">Fee per year<br><span class="sub">bar: blank, records, losses</span></th>
+        <th scope="col">Next action</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <p id="list-count" class="caption"></p>
+  <button id="more" type="button" class="more">Show 50 more</button>
+</section>
+
+<dialog id="detail" aria-labelledby="detail-title">
+  <form method="dialog" class="close-row"><button aria-label="Close">Close</button></form>
+  <div id="detail-body"></div>
+</dialog>
+
+<section class="method" aria-labelledby="method-title">
+  <h2 id="method-title">How it is computed</h2>
+  <p>The formula follows décret n° 2024-787 (Code de l'environnement, articles D. 213-48-12-2 to D. 213-48-12-6). The coefficient is 1 − (A + B).</p>
+  <ul>
+    <li><strong>A, network performance, 0 to 0.55:</strong> the better of two scores. One from the weighted primary yield (counted ÷ entering volume, minus a fifth of consumption per km). One from non-counted volume per km relative to customers per km.</li>
+    <li><strong>B, asset management, 0 to 0.25:</strong> 0.05 for each of five items: an up-to-date network plan, materials and diameters known, laying dates known (stepped from 50 % to 95 % of length), leak records in a GIS, and a multi-year leak and renewal programme.</li>
+    <li><strong>Blank fields:</strong> OFB's national SISPEA report (June 2026) says that without the data by 31 March 2027 the fee is not modulated and the maximum coefficient applies. The page treats one blank among the 16 fields the agencies list as coefficient 1.</li>
+    <li><strong>Once entered:</strong> for fields where any true value helps (non-domestic, exported and fire volumes, renewed length), the page enters 0, so the service is sure to reach that coefficient or better. Other blanks take the service's own 2023 value, marked as an estimate. Without a 2023 value the page shows no estimate.</li>
+    <li><strong>Euros:</strong> billed m³ is approximated by the 2024 counted volume, then 2023, then population × 54 m³. Rates are the base rates each agency published for 2026 and 2027.</li>
+  </ul>
+  <h3>Checked against councils' own figures</h3>
+  <p>Councils had to vote the 2026 surcharge before their first 2026 bill, from the official simulator. Four published decisions found so far:</p>
+  <table id="validation" class="validation"></table>
+  <p>Cambrai is the useful miss: three of its eight networks have blanks in the January 2026 extract. Without them the model gives 0.306, so the council most likely filled those fields when it ran the simulator.</p>
+
+  <h3>What this does not know yet</h3>
+  <ul>
+    <li>The open extract is dated 28 January 2026. Services can still enter or correct 2024 data until 31 March 2027, and many will have done so. The euros at stake are what remains if nothing changes, not a forecast.</li>
+    <li>A field blank in the extract may be filled in the contributor space but not yet published.</li>
+    <li>RMC's webinar of September 2025 maps the leak GIS item to VP.246, the joint agency fact sheet of October 2024 to VP.247. The page uses VP.246.</li>
+    <li>Not tested with contract managers or council staff yet. The next step is to show it to three to five of them (see the repository).</li>
+  </ul>
+
+  <h3>What exists already</h3>
+  <p>The official SISPEA simulator runs the same formula for one logged-in collectivité at a time, with no export and no view across services or operators. OFB's national report gives coverage rates but no count of services that would lose the abatement. No public tool was found that ranks services or contracts by what the missing data costs (23 searches, 29 November 2026).</p>
+
+  <h3>Sources</h3>
+  <ul class="sources">
+    <li>SISPEA open data, drinking water, 2024 and 2023 extracts, OFB, <a href="https://data.ofb.fr/catalogue/srv/api/records/7d6a3010-cf19-42c3-8a38-9823074185ce">data.ofb.fr</a> (2024 extract dated 28 Jan 2026).</li>
+    <li>Décret n° 2024-787 du 9 juillet 2024, text on <a href="https://aida.ineris.fr/reglementation/decret-ndeg-2024-787-090724-portant-modifications-dispositions-relatives-redevances">AIDA (INERIS)</a>.</li>
+    <li>Agences de l'eau, <a href="https://eau-grandsudouest.fr/sites/default/files/2025-01/AE-FICHES-TECHNIQUE-REDEVANCE-RESEAUX-EAU-POTABLE_311024b%20valide%CC%81e%20DEB_0.pdf">fact sheet on the network performance fee</a>, October 2024 (worked examples used as tests).</li>
+    <li>OFB, <a href="https://www.eaufrance.fr/sites/default/files/documents/rapport_sispea_2024_vf.pdf">Rapport national SISPEA 2024</a>, June 2026, p. 13.</li>
+    <li>Agence de l'eau RMC, <a href="https://www.eaurmc.fr/upload/docs/application/pdf/2025-09/webinaire_11.09.25_aep.pdf">webinar on the simulator</a>, 11 September 2025.</li>
+    <li>Agency rates for 2025 to 2027: Journal officiel notices and agency pages, listed in the repository.</li>
+  </ul>
+</section>
+</main>
+
+<footer class="site">
+  <p>Built by Julius Petersen with Claude Code, from public data only. <a href="https://github.com/JuliusPetersen/network-yield-check">Source and tests on GitHub</a>.</p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

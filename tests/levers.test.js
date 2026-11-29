@@ -9,7 +9,7 @@ const base = {
   lengthKm: 500, customers: 20_000, inhabitants: 30_000, renewed5y: 0,
   planA: 0, planB: 0, materialsPct: 50, agePct: 10, gis246: 0, programme: 0,
 };
-const sumOk = (l) => Math.abs(l.blank + l.asset + l.losses - (l.coefStrict - 0.2)) < 1e-3;
+const sumOk = (l) => Math.abs(l.blank + l.nodata + l.asset + l.losses - (l.coefStrict - 0.2)) < 1e-3;
 
 test('complete data: no blank lever, levers add up to coefficient − 0.2', () => {
   const l = levers(base);
@@ -41,6 +41,8 @@ test('a blank produced volume is filled from 2023 and marked as an estimate', ()
   const u = levers({ ...base, produced: null, prev: null });
   assert.equal(u.basis, 'unknown');
   assert.equal(u.coefStrict, 1);
+  assert.equal(u.nodata, 0.8);
+  assert.equal(u.blank, 0);
 });
 
 test('the suggested loss cut earns the full 0.55 performance score', () => {
