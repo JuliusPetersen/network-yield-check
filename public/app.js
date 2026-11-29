@@ -62,7 +62,7 @@ function renderLadder() {
   $('#ladder-legend').innerHTML = parts.map(([k, name, hint, v]) =>
     `<li><span class="sw seg ${k}"></span><span><strong>${name}: ${eur(v)}</strong><span class="v">${hint}</span></span></li>`).join('');
   $('#ladder-table').innerHTML = '<tr><th>Part of the fee</th><th class="num">Euros per year</th><th class="num">Share</th></tr>' +
-    parts.map(([, name, , v]) => `<tr><td>${name}</td><td class="num">${int(v)}</td><td class="num">${(100 * v / t.fee).toFixed(0)} %</td></tr>`).join('') +
+    parts.map(([, name, , v]) => `<tr><td>${name}</td><td class="num">${int(v)}</td><td class="num">${t.fee ? (100 * v / t.fee).toFixed(0) + " %" : "–"}</td></tr>`).join('') +
     `<tr><td><strong>Total fee</strong></td><td class="num"><strong>${int(t.fee)}</strong></td><td></td></tr>`;
   const scope = [$('#scope-op').value, $('#scope-dept').value && 'département ' + dept($('#scope-dept').value)].filter(Boolean).join(', ') || 'all of metropolitan France';
   $('#ladder-caption').textContent = `${int(rows.length)} services, ${scope}, at ${y} rates, if nothing changes by 31 March 2027: ${eur(t.fee)} a year. From the 2024 data in the SISPEA extract of 28 January 2026.`;
