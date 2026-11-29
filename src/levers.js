@@ -14,6 +14,7 @@ export const ITEMS = [
   { key: 'programme', label: 'Multi-year leak and renewal programme', fields: ['programme'] },
 ];
 const VOLUME_FIELDS = ['produced', 'imported', 'exported', 'domestic', 'nonDomestic', 'lengthKm'];
+export const SAFE_ZERO = ['exported', 'nonDomestic', 'fire'];
 
 export function toInput(r) {
   const renewalRate = r.renewed5y != null && r.lengthKm > 0 ? (100 * r.renewed5y) / 5 / r.lengthKm : null;
@@ -48,6 +49,14 @@ export function levers(r) {
   });
 
   if (!volumesBlank && perfGap > 1e-9 && c.entering > 0) out.lossCut = lossCutToFullScore(r, c);
+
+  // Blank fields where any true value can only help: more counted or exported
+  // water never lowers the score (for any network with under 500 m³ entering
+  // per km per day, i.e. all of them). Entering 0 is therefore a safe lower bound.
+  out.blankFields = [...VOLUME_FIELDS, 'customers', 'planA', 'planB', 'materialsPct', 'agePct', 'gis246', 'programme'].filter((f) => r[f] == null);
+  const safe = { ...r };
+  for (const f of SAFE_ZERO) if (safe[f] == null) safe[f] = 0;
+  out.coefIfZero = entityCoefficient(toInput(safe)).coefficient;
   out.blank = round(out.blank); out.asset = round(out.asset); out.losses = round(out.losses);
   return out;
 }

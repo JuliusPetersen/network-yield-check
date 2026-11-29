@@ -45,3 +45,18 @@ test('identity holds on every real SISPEA 2024 entity', { skip: !fs.existsSync('
     assert.ok(Math.abs(l.blank + l.asset + l.losses - (l.coefficient - 0.2)) < 2e-3, r.id);
   }
 });
+
+test('a blank non-domestic volume: entering 0 is a safe lower bound', () => {
+  const r = { ...base, nonDomestic: null };
+  const l = levers(r);
+  assert.ok(l.coefIfZero < l.coefficient);
+  for (const v of [0, 1000, 100_000, 400_000]) {
+    const c = levers({ ...base, nonDomestic: v }).coefficient;
+    assert.ok(c <= l.coefIfZero + 1e-9, `value ${v} gave ${c}`);
+  }
+});
+
+test('a blank imported volume is not treated as safe', () => {
+  const l = levers({ ...base, imported: null });
+  assert.equal(l.coefIfZero, l.coefficient);
+});

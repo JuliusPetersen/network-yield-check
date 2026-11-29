@@ -1,0 +1,7 @@
+{ "note": "draft, replaced once research/agency_rates.md is final",
+  "agencies": {
+    "Rhône-Méditerranée-Corse": {"2026": 0.06, "2028": 0.21},
+    "Loire-Bretagne": {"2026": 0.10, "2028": null},
+    "Adour-Garonne": {"2026": 0.14, "2028": 0.14},
+    "Rhin-Meuse": {"2026": 0.12, "2028": null}
+  } }
